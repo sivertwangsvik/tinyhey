@@ -6,7 +6,7 @@ name: iPhone
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', 'butikk/**', '**.md']
+    paths-ignore: ['docs/**', 'butikk/**', '**.md', 'android-deler/**', 'plugin/android/**', 'skript/*android*', 'skript/prove-faktura.pdf', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       testflight:
@@ -22,7 +22,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   VERSJON: ${{ inputs.versjon || '1.0' }}
@@ -36,13 +36,24 @@ concurrency:
 jobs:
   prov:
     if: github.event_name == 'push' || !inputs.testflight
-    runs-on: macos-26
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    env:
+      MED_PROVE: ja
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Velg nyeste Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$X" ] || sudo xcode-select -s "$X"
+          xcodebuild -version
       - name: Verktøy
         run: gem list -i '^xcodeproj$' || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
       - run: npm install
@@ -59,18 +70,23 @@ jobs:
           xcrun simctl boot "$ENHET" || true
           xcrun simctl bootstatus "$ENHET" -b
           xcrun simctl install "$ENHET" ut/dd/Build/Products/Debug-iphonesimulator/App.app
+          echo "ENHET=$ENHET" >> "$GITHUB_ENV"
           for SPRAK in nb en; do
             xcrun simctl launch --terminate-running-process "$ENHET" no.tinyhey.app -AppleLanguages "($SPRAK)" -AppleLocale "$([ $SPRAK = nb ] && echo nb_NO || echo en_US)"
             sleep 20
             xcrun simctl io "$ENHET" screenshot "ut/iphone-$SPRAK.png"
           done
-      - uses: actions/upload-artifact@v5
+      - name: Trykk gjennom appen
+        run: skript/prove-iphone.sh "$ENHET"
+      - name: Legg bildene på siden Releases
         if: always()
-        with:
-          name: iphone-prove
-          path: |
-            ut/*.png
-            ut-bygg.log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ut && rm -rf ut/dd && cp ut-bygg.log ut/ 2>/dev/null || true
+          tar -czf iphone-prove-${{ matrix.mac }}.tgz ut
+          gh release view prove >/dev/null 2>&1 || gh release create prove --prerelease --title "Bilder fra prøvene" --notes "Skjermbilder fra den siste automatiske prøven. Bare for utvikling."
+          gh release upload prove iphone-prove-${{ matrix.mac }}.tgz --clobber
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
@@ -93,6 +109,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Velg nyeste Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$X" ] || sudo xcode-select -s "$X"
+          xcodebuild -version
       - name: Verktøy
         run: gem list -i '^xcodeproj$' || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
       - run: npm install

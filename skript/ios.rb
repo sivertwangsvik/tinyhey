@@ -88,10 +88,25 @@ if ENV['UTEN_KNAPP'] != 'ja' && prosjekt.targets.none? { |t| t.name == NAVN }
   fil.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 end
 
+# Prøven som trykker seg gjennom appen på en virtuell iPhone. Blir aldri med til butikken.
+prove = nil
+if ENV['MED_PROVE'] == 'ja'
+  FileUtils.rm_rf("#{APPDIR}/Prove")
+  FileUtils.cp_r('ios-deler/Prove', "#{APPDIR}/Prove")
+  prove = prosjekt.new_target(:ui_test_bundle, 'Prove', :ios, '15.0', nil, :swift)
+  prove.frameworks_build_phase.files.to_a.each(&:remove_from_project)
+  prove.add_file_references([prosjekt.main_group.new_group('Prove', 'Prove').new_file('Prove.swift')])
+  prove.add_dependency(app)
+  prove.build_configurations.each do |c|
+    c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => "#{ID}.prove", 'PRODUCT_NAME' => '$(TARGET_NAME)', 'GENERATE_INFOPLIST_FILE' => 'YES', 'SWIFT_VERSION' => '5.0', 'TEST_TARGET_NAME' => 'App', 'TARGETED_DEVICE_FAMILY' => '1', 'CODE_SIGN_STYLE' => 'Automatic', 'IPHONEOS_DEPLOYMENT_TARGET' => '15.0')
+  end
+end
+
 prosjekt.save
 
 skjema = Xcodeproj::XCScheme.new
 skjema.add_build_target(app)
 skjema.set_launch_target(app)
+skjema.add_test_target(prove) if prove
 skjema.save_as(prosjekt.path, 'App', true)
 puts "Klar: #{prosjekt.targets.map(&:name).join(', ')} (#{ID}, #{VERSJON}, bygg #{BYGG})"
