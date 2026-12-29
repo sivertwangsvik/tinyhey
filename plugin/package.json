@@ -1,0 +1,9 @@
+{
+  "name": "tiny-tlf",
+  "version": "1.0.0",
+  "description": "Det Tiny Hey trenger av telefonen: ta imot delt tekst og PDF, lese bilder (iPhone) og naturlige stemmer (Android).",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "files": ["index.js", "Package.swift", "ios", "android"],
+  "capacitor": { "ios": { "src": "ios" }, "android": { "src": "android" } }
+}

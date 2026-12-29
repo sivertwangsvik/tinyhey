@@ -1,0 +1,9 @@
+node_modules/
+android/
+ios/
+ut/
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+butikknokkel*

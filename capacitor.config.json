@@ -1,0 +1,18 @@
+{
+  "appId": "no.tinyhey.app",
+  "appName": "Tiny Hey",
+  "webDir": "www",
+  "backgroundColor": "#8fd0cdff",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_tiny",
+      "iconColor": "#D9482B"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "tiny-hey",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiny Hey for iPhone og Android",
+  "scripts": {
+    "android": "node skript/www.mjs && npx cap add android && node skript/android.mjs && npx cap sync android",
+    "ios": "node skript/www.mjs && npx cap add ios && npx cap sync ios && ruby skript/ios.rb"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/browser": "8.0.6",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/clipboard": "8.0.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/filesystem": "8.1.7",
+    "@capacitor/ios": "8.7.2",
+    "@capacitor/local-notifications": "8.3.2",
+    "@capacitor/preferences": "8.0.2",
+    "@capacitor/share": "8.0.4",
+    "tiny-tlf": "file:plugin"
+  }
+}

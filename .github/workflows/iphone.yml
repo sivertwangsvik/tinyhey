@@ -1,0 +1,118 @@
+# Bygger iPhone-appen på en Mac i skyen, så du ikke trenger en selv.
+# Ved hver endring: prøvebygg i en simulator, med skjermbilde. Krever ikke Apple-konto.
+# "Run workflow" med "testflight" på: signerer og sender appen til TestFlight. Krever de fire hemmelighetene i oppskriften.
+name: iPhone
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'butikk/**', '**.md']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send til TestFlight
+        type: boolean
+        default: true
+      versjon:
+        description: Versjonsnummer i butikken
+        default: '1.0'
+      uten_knapp:
+        description: Bygg uten «Hent til Tiny Hey»-knappen (bare hvis den lager trøbbel)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VERSJON: ${{ inputs.versjon || '1.0' }}
+  BYGGNR: ${{ github.run_number }}
+  UTEN_KNAPP: ${{ inputs.uten_knapp && 'ja' || 'nei' }}
+
+jobs:
+  prov:
+    if: github.event_name == 'push' || !inputs.testflight
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Verktøy
+        run: gem list -i '^xcodeproj$' || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+      - run: npm install
+      - run: npm run ios
+      - name: Bygg for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ut/dd CODE_SIGNING_ALLOWED=NO | tee ut-bygg.log | grep -E "error:|warning: .*Tiny|BUILD" || { grep -E "error:|failed" ut-bygg.log | head -40; exit 1; }
+      - name: Start appen og ta bilde
+        run: |
+          mkdir -p ut
+          ENHET=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r,L in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in L if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ENHET" || true
+          xcrun simctl bootstatus "$ENHET" -b
+          xcrun simctl install "$ENHET" ut/dd/Build/Products/Debug-iphonesimulator/App.app
+          for SPRAK in nb en; do
+            xcrun simctl launch --terminate-running-process "$ENHET" no.tinyhey.app -AppleLanguages "($SPRAK)" -AppleLocale "$([ $SPRAK = nb ] && echo nb_NO || echo en_US)"
+            sleep 20
+            xcrun simctl io "$ENHET" screenshot "ut/iphone-$SPRAK.png"
+          done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphone-prove
+          path: |
+            ut/*.png
+            ut-bygg.log
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_NOKKEL_ID: ${{ secrets.ASC_NOKKEL_ID }}
+      ASC_UTSTEDER_ID: ${{ secrets.ASC_UTSTEDER_ID }}
+    steps:
+      - name: Er hemmelighetene på plass?
+        env:
+          ASC_NOKKEL: ${{ secrets.ASC_NOKKEL }}
+        run: |
+          for N in APPLE_TEAM_ID ASC_NOKKEL_ID ASC_UTSTEDER_ID ASC_NOKKEL; do
+            [ -n "${!N}" ] || { echo "::error::Mangler hemmeligheten $N. Se steg 6 i oppskriften."; exit 1; }
+          done
+          printf '%s' "$ASC_NOKKEL" > "$RUNNER_TEMP/AuthKey.p8"
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Verktøy
+        run: gem list -i '^xcodeproj$' || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+      - run: npm install
+      - run: npm run ios
+      - name: Pakk appen
+        run: |
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath ut/App.xcarchive CODE_SIGNING_ALLOWED=NO
+      - name: Signer og send til TestFlight
+        run: |
+          cat > ut/valg.plist <<XML
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          XML
+          xcodebuild -exportArchive -archivePath ut/App.xcarchive -exportOptionsPlist ut/valg.plist -exportPath ut/klar \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_NOKKEL_ID" -authenticationKeyIssuerID "$ASC_UTSTEDER_ID"
+      - name: Rydd bort nøkkelen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

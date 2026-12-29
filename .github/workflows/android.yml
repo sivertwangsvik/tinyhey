@@ -1,0 +1,67 @@
+# Bygger Android-appen i skyen. Kjøres når noe endres, eller når du trykker "Run workflow".
+# Testappen legges på siden "Releases", så du kan åpne lenken rett på en Android-telefon.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'butikk/**', '**.md']
+  workflow_dispatch:
+    inputs:
+      versjon:
+        description: Versjonsnummer i butikken
+        default: '1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSJON: ${{ inputs.versjon || '1.0' }}
+      BYGGNR: ${{ github.run_number }}
+      HAR_NOKKEL: ${{ secrets.ANDROID_KEYSTORE != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - run: npm run android
+      - name: Bygg testappen
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          mkdir -p ../ut
+          cp app/build/outputs/apk/debug/app-debug.apk ../ut/TinyHey-test.apk
+      - name: Legg testappen ut
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Testutgave for Android" --notes "Åpne TinyHey-test.apk på en Android-telefon. Bare for testing."
+          gh release upload test ut/TinyHey-test.apk --clobber
+      - name: Bygg butikkfilen
+        if: env.HAR_NOKKEL == 'true'
+        env:
+          NOKKEL_PASSORD: ${{ secrets.ANDROID_KEYSTORE_PASSORD }}
+          NOKKEL_NAVN: tinyhey
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          export NOKKEL_FIL="$RUNNER_TEMP/butikk.jks"
+          echo "$KEYSTORE" | base64 --decode > "$NOKKEL_FIL"
+          cd android
+          ./gradlew bundleRelease --no-daemon --stacktrace
+          cp app/build/outputs/bundle/release/app-release.aab ../ut/TinyHey-butikk.aab
+          rm -f "$NOKKEL_FIL"
+      - uses: actions/upload-artifact@v5
+        if: env.HAR_NOKKEL == 'true'
+        with:
+          name: TinyHey-Google-Play
+          path: ut/TinyHey-butikk.aab
