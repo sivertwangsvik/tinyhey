@@ -1,7 +1,7 @@
 node_modules/
-android/
-ios/
-ut/
+/android/
+/ios/
+/ut/
 *.p8
 *.p12
 *.jks

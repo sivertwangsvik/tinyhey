@@ -29,6 +29,10 @@ env:
   BYGGNR: ${{ github.run_number }}
   UTEN_KNAPP: ${{ inputs.uten_knapp && 'ja' || 'nei' }}
 
+concurrency:
+  group: iphone-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   prov:
     if: github.event_name == 'push' || !inputs.testflight
