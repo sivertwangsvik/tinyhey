@@ -56,7 +56,7 @@ final class Prove: XCTestCase {
     }
 
     /// Hele veien: åpne registeret, logge inn (later som), «Hent til Tiny Hey», lukke, og se at sakene er der
-    func testHentFraRegisteret() throws {
+    func testA_HentFraRegisteret() throws {
         app.launch()
         trykk("Meny")
         trykk("Regninger")
@@ -116,12 +116,12 @@ final class Prove: XCTestCase {
     }
 
     /// En vanlig PDF fra nettleseren, delt til appen
-    func testDeltPdf() throws {
+    func testB_DeltPdf() throws {
         try delPdf("faktura")
     }
 
     /// En innskannet PDF. Prøver også at telefonen leser teksten på bildet.
-    func testSkannetPdf() throws {
+    func testC_SkannetPdf() throws {
         try delPdf("regning")
     }
 
