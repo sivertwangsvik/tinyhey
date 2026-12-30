@@ -124,10 +124,12 @@ final class Prove: XCTestCase {
         sleep(25)
         for n in ["Fortsett", "Continue", "Ikke nå", "Not Now"] where safari.buttons[n].exists { safari.buttons[n].tap() }
         bilde("pdf-safari")
-        if !safari.buttons["ShareButton"].exists, let mer = forste(["MoreMenuButton", "More", "Mer"], i: safari, 10) {
+        // Første trykk kan bare lukke et tips fra Safari, så prøv et par ganger
+        for n in 0..<3 where forste(["ShareButton", "Share", "Del"], i: safari, 2) == nil {
+            guard let mer = forste(["MoreMenuButton", "More", "Mer"], i: safari, 10) else { break }
             mer.tap()
             sleep(3)
-            bilde("pdf-mer")
+            bilde("pdf-mer-\(n)")
             tre(safari, "pdf-mer")
         }
         guard let del = forste(["ShareButton", "Del", "Share", "Del …", "Share…"], i: safari, 10) else {
@@ -139,7 +141,16 @@ final class Prove: XCTestCase {
         sleep(3)
         bilde("pdf-delemeny")
         tre(safari, "pdf-delemeny")
-        let tiny = safari.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tiny Hey")).firstMatch
+        // Appen ligger på raden med apper. Knappen «‹ Tiny Hey» øverst på skjermen er noe annet.
+        let tiny = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label BEGINSWITH %@)", "Tiny Hey", "Hent til", "Return")).firstMatch
+        if !tiny.waitForExistence(timeout: 5) {
+            for navn in ["More", "Mer"] where safari.cells[navn].exists || safari.buttons[navn].exists {
+                (safari.cells[navn].exists ? safari.cells[navn] : safari.buttons[navn]).tap()
+                sleep(3)
+                bilde("pdf-flere-apper")
+                tre(safari, "pdf-flere-apper")
+            }
+        }
         XCTAssertTrue(tiny.waitForExistence(timeout: 5), "Tiny Hey er ikke i delemenyen for PDF")
         tiny.tap()
         let ok = finnes("Nordlys Kraft", 40) || app.webViews.textFields.matching(NSPredicate(format: "value CONTAINS[c] %@", "Nordlys Kraft")).firstMatch.exists
