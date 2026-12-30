@@ -16,7 +16,7 @@ s=http.server.ThreadingHTTPServer(("127.0.0.1",443),http.server.SimpleHTTPReques
 c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);c.load_cert_chain("$T/s.pem","$T/s.key");s.socket=c.wrap_socket(s.socket,server_side=True);s.serve_forever()
 PY
 sudo nohup python3 tjener.py > "$ROT/ut/tjener.log" 2>&1 &
-sleep 2; curl -sS --cacert ca.pem https://inkassoregisteret.no/ | grep -c "Oppdiktet side"
+curl -sS --retry 40 --retry-delay 1 --retry-all-errors --cacert ca.pem https://inkassoregisteret.no/ 2>"$ROT/ut/curl.log" | grep -c "Oppdiktet side" || { cat "$ROT/ut/curl.log" "$ROT/ut/tjener.log"; exit 1; }
 xcrun simctl keychain "$ENHET" add-root-cert ca.pem
 cd "$ROT"
 TEST_RUNNER_UT="$ROT/ut" xcodebuild test -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$ENHET" -derivedDataPath ut/dd CODE_SIGNING_ALLOWED=NO > ut-prove.log 2>&1 || KODE=$?
