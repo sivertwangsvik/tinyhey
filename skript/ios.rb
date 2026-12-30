@@ -93,12 +93,12 @@ prove = nil
 if ENV['MED_PROVE'] == 'ja'
   FileUtils.rm_rf("#{APPDIR}/Prove")
   FileUtils.cp_r('ios-deler/Prove', "#{APPDIR}/Prove")
-  prove = prosjekt.new_target(:ui_test_bundle, 'Prove', :ios, '15.0', nil, :swift)
+  prove = prosjekt.new_target(:ui_test_bundle, 'Prove', :ios, '17.0', nil, :swift)
   prove.frameworks_build_phase.files.to_a.each(&:remove_from_project)
   prove.add_file_references([prosjekt.main_group.new_group('Prove', 'Prove').new_file('Prove.swift')])
   prove.add_dependency(app)
   prove.build_configurations.each do |c|
-    c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => "#{ID}.prove", 'PRODUCT_NAME' => '$(TARGET_NAME)', 'GENERATE_INFOPLIST_FILE' => 'YES', 'SWIFT_VERSION' => '5.0', 'TEST_TARGET_NAME' => 'App', 'TARGETED_DEVICE_FAMILY' => '1', 'CODE_SIGN_STYLE' => 'Automatic', 'IPHONEOS_DEPLOYMENT_TARGET' => '15.0')
+    c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => "#{ID}.prove", 'PRODUCT_NAME' => '$(TARGET_NAME)', 'GENERATE_INFOPLIST_FILE' => 'YES', 'SWIFT_VERSION' => '5.0', 'TEST_TARGET_NAME' => 'App', 'TARGETED_DEVICE_FAMILY' => '1', 'CODE_SIGN_STYLE' => 'Automatic', 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0')
   end
 end
 
