@@ -81,7 +81,8 @@ jobs:
         timeout-minutes: 35
         run: skript/prove-iphone.sh "$ENHET"
       - name: Sjekk at butikkutgaven lar seg pakke (uten signering)
-        if: always()
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: |
           xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" CODE_SIGNING_ALLOWED=NO > ut-pakk.log 2>&1 || { grep -E "error:|failed" ut-pakk.log | head -30; exit 1; }
