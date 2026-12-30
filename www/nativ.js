@@ -27,7 +27,9 @@
   const base64 = b => new Promise((j, n) => { const r = new FileReader(); r.onload = () => j(String(r.result).split(',')[1]); r.onerror = n; r.readAsDataURL(b) });
   const bilde = os === 'ios' ? async b => { const r = await Tlf.lesBilde({ data: await base64(b) }); return (r.linjer || []).map(l => ({ t: l.t, x: l.x, y: -l.y, b: l.b, h: l.h })) } : null;
 
-  self.tinyTlf = { os, bilde, spor, synk: () => { clearTimeout(ur); ur = setTimeout(() => prov(synk), 1200) },
+  /* Bare feilmeldingen, til telefonens egen logg. Aldri noe fra regningen. */
+  const logg = e => { if (os === 'ios') prov(() => Tlf.logg({ t: String(e?.name || '') + ' ' + String(e?.message || e).slice(0, 200) })) };
+  self.tinyTlf = { os, bilde, spor, logg, synk: () => { clearTimeout(ur); ur = setTimeout(() => prov(synk), 1200) },
     utklipp: async () => { await new Promise(j => setTimeout(j, 350)); const r = await prov(() => Clipboard.read()); return typeof r?.value === 'string' && !/^data:/.test(r.value) ? r.value : '' } };
 
   /* 4. Lenker ut åpnes i telefonens egen nettleser oppå appen. BankID krever det, og appen kan ikke se det du skriver der. */

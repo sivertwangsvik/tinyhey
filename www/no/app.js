@@ -694,7 +694,9 @@ function rgTekst(t) { const P = S.rgs, k = P.k; t = String(t || ''); if (rgl || 
   return rgLes(t) }
 /* PDF: leses her på enheten. pdf.js (Mozilla, Apache 2.0) hentes først når noen velger en PDF. */
 let pdfLib = null;
-async function pdfAapne(f) { if (!pdfLib) { const u = x => new URL('pdf/' + x, document.baseURI).href, [l, w] = await Promise.all([import(u('pdf.js')), import(u('worker.js'))]); globalThis.pdfjsWorker = w; pdfLib = l } return pdfLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false, verbosity: 0 }).promise }
+/* Safari på iPhone kan ikke gå gjennom en strøm med «for await», og det gjør pdf.js når den henter teksten */
+const strommer = () => { const R = self.ReadableStream?.prototype; if (R && !R[Symbol.asyncIterator]) R[Symbol.asyncIterator] = async function* () { const r = this.getReader(); try { for (;;) { const { done, value } = await r.read(); if (done) return; yield value } } finally { r.releaseLock() } } };
+async function pdfAapne(f) { if (!pdfLib) { strommer(); const u = x => new URL('pdf/' + x, document.baseURI).href, [l, w] = await Promise.all([import(u('pdf.js')), import(u('worker.js'))]); globalThis.pdfjsWorker = w; pdfLib = l } return pdfLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false, verbosity: 0 }).promise }
 /* Biter med plass på siden blir til linjer i lesbar rekkefølge */
 const linjer = I => { const L = []; I.sort((a, b) => b.y - a.y || a.x - b.x);
     for (const i of I) { const l = L.find(l => Math.abs(l.y - i.y) < Math.min(l.h, i.h) * .5); l ? l.I.push(i) : L.push({ y: i.y, h: i.h, I: [i] }) }
@@ -711,7 +713,7 @@ async function rgFiler(F) { const P = S.rgs, k = P.k, pdf = [...F].filter(erPdf)
   if ((k === 'inkasso' || k === 'gjeld') && bil.length) { if (bil.length > 4) return nei(`Det var ${bil.length} bilder. Jeg kan lese fire om gangen, så begynn med de fire første.`); try { return rgLesListe(k, '', await Promise.all(bil.map(krymp))) } catch { return nei('Jeg fikk ikke åpnet det bildet. Prøv et annet.') } }
   const kan = [...pdf, ...(bilder ? bil : [])], alle = kan.slice(0, P.til ? 1 : 8); if (alle.length > 1) return rgLesFlere(alle, F.length - kan.length, kan.length - alle.length);
   if (!pdf.length) { try { return rgLes('', await krymp(bil[0])) } catch { return nei('Jeg fikk ikke åpnet det bildet. Prøv et annet.') } }
-  const jobb = rgl = { t: '' }; kort(true); let r = null; try { r = await medTid(pdfTekst(pdf[0]), 3e4) } catch {} await rgLedig(jobb); if (rgl !== jobb) return; rgl = null; if (S.rgs !== P && !rgHer()) S.rgs = P;
+  const jobb = rgl = { t: '' }; kort(true); let r = null; try { r = await medTid(pdfTekst(pdf[0]), 3e4) } catch (e) { TLF?.logg?.(e) } await rgLedig(jobb); if (rgl !== jobb) return; rgl = null; if (S.rgs !== P && !rgHer()) S.rgs = P;
   if (r?.b) return rgLes('', r.b); if (!r?.t) return P.skriv = r ? 1 : 0, nei(r && foto() ? 'Jeg fikk ikke lest det. Prøv et skarpere bilde, eller lim inn teksten.' : r ? 'Den PDF-en er bare et bilde, så jeg kan ikke lese den her. Skriv inn regningen i stedet.' : 'Jeg fikk ikke åpnet PDF-en. Prøv igjen, eller lim inn teksten.');
   if (k === 'inkasso' || k === 'gjeld') return rgTekst(r.t); return rgLes(r.t) }
 /* Flere bilder: ett etter ett, og så ser du over alle sammen */

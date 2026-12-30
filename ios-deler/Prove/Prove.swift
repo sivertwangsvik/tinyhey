@@ -115,47 +115,56 @@ final class Prove: XCTestCase {
         XCTAssertFalse(app.buttons["ShareButton"].exists, "Registersiden ligger fortsatt oppå appen")
     }
 
-    /// En innskannet PDF fra nettleseren, delt til appen. Prøver både deling og bildelesing.
+    /// En vanlig PDF fra nettleseren, delt til appen
     func testDeltPdf() throws {
+        try delPdf("faktura")
+    }
+
+    /// En innskannet PDF. Prøver også at telefonen leser teksten på bildet.
+    func testSkannetPdf() throws {
+        try delPdf("regning")
+    }
+
+    private func delPdf(_ fil: String) throws {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         app.launch()
         XCTAssertTrue(app.webViews.buttons.firstMatch.waitForExistence(timeout: 30))
-        safari.open(URL(string: "https://inkassoregisteret.no/regning.pdf")!)
+        safari.open(URL(string: "https://inkassoregisteret.no/\(fil).pdf")!)
         sleep(25)
         for n in ["Fortsett", "Continue", "Ikke nå", "Not Now"] where safari.buttons[n].exists { safari.buttons[n].tap() }
-        bilde("pdf-safari")
+        bilde(fil + "-safari")
         // Første trykk kan bare lukke et tips fra Safari, så prøv et par ganger
         for n in 0..<3 where forste(["ShareButton", "Share", "Del"], i: safari, 2) == nil {
             guard let mer = forste(["MoreMenuButton", "More", "Mer"], i: safari, 10) else { break }
             mer.tap()
             sleep(3)
-            bilde("pdf-mer-\(n)")
-            tre(safari, "pdf-mer")
+            bilde(fil + "-mer-\(n)")
+            tre(safari, fil + "-mer")
         }
         guard let del = forste(["ShareButton", "Del", "Share", "Del …", "Share…"], i: safari, 10) else {
-            tre(safari, "feil-pdf-del")
+            tre(safari, fil + "-feil-del")
             return XCTFail("Fant ikke del-knappen i Safari")
         }
         del.tap()
         sleep(5)
         sleep(3)
-        bilde("pdf-delemeny")
-        tre(safari, "pdf-delemeny")
+        bilde(fil + "-delemeny")
+        tre(safari, fil + "-delemeny")
         // Appen ligger på raden med apper. Knappen «‹ Tiny Hey» øverst på skjermen er noe annet.
         let tiny = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label BEGINSWITH %@)", "Tiny Hey", "Hent til", "Return")).firstMatch
         if !tiny.waitForExistence(timeout: 5) {
             for navn in ["More", "Mer"] where safari.cells[navn].exists || safari.buttons[navn].exists {
                 (safari.cells[navn].exists ? safari.cells[navn] : safari.buttons[navn]).tap()
                 sleep(3)
-                bilde("pdf-flere-apper")
-                tre(safari, "pdf-flere-apper")
+                bilde(fil + "-flere-apper")
+                tre(safari, fil + "-flere-apper")
             }
         }
         XCTAssertTrue(tiny.waitForExistence(timeout: 5), "Tiny Hey er ikke i delemenyen for PDF")
         tiny.tap()
         let ok = finnes("Nordlys Kraft", 40) || app.webViews.textFields.matching(NSPredicate(format: "value CONTAINS[c] %@", "Nordlys Kraft")).firstMatch.exists
-        bilde("pdf-i-appen")
-        tre(app, "pdf-i-appen")
+        bilde(fil + "-i-appen")
+        tre(app, fil + "-i-appen")
         XCTAssertTrue(ok, "PDF-en ble ikke en regning")
     }
 }

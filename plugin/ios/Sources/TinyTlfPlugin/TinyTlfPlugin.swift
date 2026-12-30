@@ -1,4 +1,5 @@
 import Capacitor
+import CoreML
 import Foundation
 import UIKit
 import Vision
@@ -9,8 +10,15 @@ public class TinyTlfPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "TinyTlfPlugin"
     public let jsName = "TinyTlf"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "lesBilde", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "lesBilde", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "logg", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Feilmeldinger fra nettdelen, så de kan finnes igjen i telefonens logg
+    @objc func logg(_ call: CAPPluginCall) {
+        NSLog("TinyHey: %@", call.getString("t") ?? "")
+        call.resolve()
+    }
 
     @objc func lesBilde(_ call: CAPPluginCall) {
         guard let tekst = call.getString("data"),
@@ -30,9 +38,19 @@ public class TinyTlfPlugin: CAPPlugin, CAPBridgedPlugin {
             if !vil.isEmpty {
                 foresporsel.recognitionLanguages = vil
             }
+            #if targetEnvironment(simulator)
+            // Virtuelle telefoner mangler brikken som ekte telefoner bruker til dette
+            if #available(iOS 17.0, *), let steg = try? foresporsel.supportedComputeStageDevices {
+                for (del, enheter) in steg {
+                    let cpu = enheter.first { if case .cpu = $0 { return true } else { return false } }
+                    foresporsel.setComputeDevice(cpu, for: del)
+                }
+            }
+            #endif
             do {
                 try VNImageRequestHandler(cgImage: bilde, options: [:]).perform([foresporsel])
             } catch {
+                NSLog("TinyHey: bildelesing: %@", String(describing: error))
                 call.reject(error.localizedDescription)
                 return
             }

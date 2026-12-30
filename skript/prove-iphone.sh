@@ -22,5 +22,6 @@ cd "$ROT"
 TEST_RUNNER_UT="$ROT/ut" xcodebuild test -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$ENHET" -derivedDataPath ut/dd CODE_SIGNING_ALLOWED=NO > ut-prove.log 2>&1 || KODE=$?
 xcrun simctl pbpaste "$ENHET" > ut/tavle.txt 2>&1 || true
 xcrun simctl spawn "$ENHET" log show --last 20m --style compact --predicate 'process == "HentTilTinyHey" OR (eventMessage CONTAINS "HentTilTinyHey" AND messageType >= 16)' 2>/dev/null | tail -400 > ut/hent.log || true
+xcrun simctl spawn "$ENHET" log show --last 25m --style compact --predicate 'process == "App" AND eventMessage CONTAINS "TinyHey"' 2>/dev/null | tail -40 > ut/app.log || true
 cp ut-prove.log ut/; grep -E "error:|Test Case|\*\* TEST" ut-prove.log | head -40 | tee ut/rapport.txt
 exit "${KODE:-0}"
