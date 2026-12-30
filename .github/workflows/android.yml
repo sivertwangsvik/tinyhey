@@ -51,6 +51,14 @@ jobs:
         run: |
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Testutgave for Android" --notes "Åpne TinyHey-test.apk på en Android-telefon. Bare for testing."
           gh release upload test ut/TinyHey-test.apk --clobber
+      - name: Sjekk at butikkutgaven lar seg pakke (uten nøkkel)
+        if: env.HAR_NOKKEL != 'true'
+        run: |
+          cd android
+          ./gradlew bundleRelease --no-daemon --stacktrace
+          ls -la app/build/outputs/bundle/release/
+          grep -E "targetSdkVersion|minSdkVersion" variables.gradle
+          grep -o 'uses-permission[^/]*' app/build/intermediates/merged_manifest/release/*/AndroidManifest.xml || true
       - name: Bygg butikkfilen
         if: env.HAR_NOKKEL == 'true'
         env:
