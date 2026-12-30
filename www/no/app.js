@@ -690,7 +690,7 @@ function rgSett(n, ny) {
 function rgTekst(t) { const P = S.rgs, k = P.k; t = String(t || ''); if (rgl || t.trim().length < 8) return $('rgfelt')?.focus(); if (alvor(t)) return tilTrygg(); /* aldri kutt midt i et tall */ if (t.length > 12000) t = t.slice(0, 12000).replace(/[\d., ]+$|\n[^\n]{0,200}$/, ''); P.tx = t; P.feil = '';
   if (k === 'inkasso' || k === 'gjeld') { if (sample) return rgLesListe(k, t); const L = lesMange(t, iso()); if (L.length) { rgfunn = { k, L }; S.rgs = { s: 'funn', k }; return kort(true) } if (k === 'gjeld') { P.feil = 'Jeg trenger Claude for å lese dette. Skriv inn regningen i stedet.'; return kort(true) } }
   /* Registeret limt inn uten å gå veien om knappen: flere krav fra inkassoselskaper, hvert med sitt eget saksnummer */
-  { const L = lesMange(t, iso()); if (L.filter(x => inkasso(x.hvem) && x.sak && x.kr != null).length > 1 && new Set(L.map(x => x.sak)).size > 1) { rgfunn = { k: 'inkasso', L }; S.rgs = { s: 'funn', k: 'inkasso' }; return kort(true) } }
+  { const L = lesMange(t, iso()); if (L.filter(x => (inkasso(x.hvem) || /inkasso/i.test(x.hvem)) && x.sak && x.kr != null).length > 1 && new Set(L.map(x => x.sak)).size > 1) { rgfunn = { k: 'inkasso', L }; S.rgs = { s: 'funn', k: 'inkasso' }; return kort(true) } }
   return rgLes(t) }
 /* PDF: leses her på enheten. pdf.js (Mozilla, Apache 2.0) hentes først når noen velger en PDF. */
 let pdfLib = null;

@@ -29,6 +29,8 @@ if (!m.includes('PROCESS_TEXT')) {
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" android:scheme="content" />
             </intent-filter>` + m.slice(slutt + 16);
+  // Appen skal aldri sende folk til innstillingssiden for nøyaktige alarmer. Noen minutters slingring er greit for en påminnelse.
+  m = m.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ').replace('</manifest>', '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n</manifest>');
   krev(m.includes('android:allowBackup="true"'), 'allowBackup'); m = m.replace('android:allowBackup="true"', 'android:allowBackup="false"');
   writeFileSync(ROT + 'src/main/AndroidManifest.xml', m);
 }

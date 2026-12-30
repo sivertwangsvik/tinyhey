@@ -18,7 +18,7 @@
     const L = self.tinyTlf.varsler?.(); if (!L) return; const na = JSON.stringify(L); if (na === sist) return;
     if ((await prov(() => Varsel.checkPermissions()))?.display !== 'granted') return;
     const gml = (await prov(() => Varsel.getPending()))?.notifications || []; if (gml.length) await prov(() => Varsel.cancel({ notifications: gml.map(n => ({ id: n.id })) }));
-    if (L.length && !await prov(() => Varsel.schedule({ notifications: L.map(v => ({ id: tall(v.id), title: v.tittel, body: v.tekst, extra: { id: v.id }, schedule: v.hver === 'dag' ? { on: { hour: +v.kl.slice(0, 2), minute: +v.kl.slice(3, 5) }, allowWhileIdle: true } : { at: new Date(v.t), allowWhileIdle: true } })) }))) return;
+    if (L.length && !await prov(() => Varsel.schedule({ notifications: L.map(v => ({ id: tall(v.id), title: v.tittel, body: v.tekst, extra: { id: v.id }, isExactNotification: false, schedule: v.hver === 'dag' ? { on: { hour: +v.kl.slice(0, 2), minute: +v.kl.slice(3, 5) }, allowWhileIdle: true } : { at: new Date(v.t), allowWhileIdle: true } })) }))) return;
     sist = na }
   async function spor() { let s = (await prov(() => Varsel.checkPermissions()))?.display; if (s !== 'granted' && s !== 'denied') s = (await prov(() => Varsel.requestPermissions()))?.display; sist = ''; await prov(synk); return s === 'granted' }
 
