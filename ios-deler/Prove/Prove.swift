@@ -82,24 +82,37 @@ final class Prove: XCTestCase {
         bilde("delemenyen-nede")
         XCTAssertTrue(hent.exists, "«Hent til Tiny Hey» er ikke i delemenyen")
         hent.tap()
-        sleep(4)
+        // Siden selv skal si fra når teksten er hentet
+        let hentet = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Hentet!", "Got it!")).firstMatch
+        var sett = false
+        for n in 0..<12 {
+            if hentet.waitForExistence(timeout: 5) { sett = true; break }
+            if n == 0 || n == 3 || n == 11 { bilde("venter-paa-siden-\(n)") }
+        }
         bilde("hentet-paa-siden")
+        tre(app, "hentet-paa-siden")
+        XCTAssertTrue(sett, "Siden sa aldri fra at teksten var hentet")
         guard let lukk = forste(["Done", "Ferdig", "Lukk", "Close"], i: app, 10) else {
             tre(app, "feil-lukk")
             return XCTFail("Fant ikke lukkeknappen")
         }
         lukk.tap()
-        sleep(2)
         let sporsmal = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if sporsmal.waitForExistence(timeout: 4) {
-            bilde("lov-til-aa-lime-inn")
-            for navn in ["Tillat innliming", "Allow Paste"] where sporsmal.buttons[navn].exists { sporsmal.buttons[navn].tap() }
+        for _ in 0..<10 {
+            if sporsmal.exists {
+                bilde("lov-til-aa-lime-inn")
+                for navn in ["Allow Paste", "Tillat innliming", "Tillat"] where sporsmal.buttons[navn].exists { sporsmal.buttons[navn].tap() }
+                break
+            }
+            if app.alerts.buttons["Allow Paste"].exists { bilde("lov-til-aa-lime-inn"); app.alerts.buttons["Allow Paste"].tap(); break }
+            sleep(1)
         }
-        app.tap()
-        let ok = finnes("Nordlys", 15)
+        // Bare appen sier «Jeg fant 2». Registersiden gjør det ikke.
+        let ok = finnes("Jeg fant 2", 30)
         bilde("sakene")
         tre(app, "sakene")
         XCTAssertTrue(ok, "Sakene kom ikke inn i appen")
+        XCTAssertFalse(app.buttons["ShareButton"].exists, "Registersiden ligger fortsatt oppå appen")
     }
 
     /// En innskannet PDF fra nettleseren, delt til appen. Prøver både deling og bildelesing.
@@ -108,15 +121,21 @@ final class Prove: XCTestCase {
         app.launch()
         XCTAssertTrue(app.webViews.buttons.firstMatch.waitForExistence(timeout: 30))
         safari.open(URL(string: "https://inkassoregisteret.no/regning.pdf")!)
-        sleep(6)
+        sleep(25)
         for n in ["Fortsett", "Continue", "Ikke nå", "Not Now"] where safari.buttons[n].exists { safari.buttons[n].tap() }
         bilde("pdf-safari")
-        if let mer = forste(["MoreMenuButton"], i: safari, 3), !safari.buttons["ShareButton"].exists { mer.tap(); sleep(1); bilde("pdf-mer") }
-        guard let del = forste(["ShareButton", "Del", "Share"], i: safari, 10) else {
+        if !safari.buttons["ShareButton"].exists, let mer = forste(["MoreMenuButton", "More", "Mer"], i: safari, 10) {
+            mer.tap()
+            sleep(3)
+            bilde("pdf-mer")
+            tre(safari, "pdf-mer")
+        }
+        guard let del = forste(["ShareButton", "Del", "Share", "Del …", "Share…"], i: safari, 10) else {
             tre(safari, "feil-pdf-del")
             return XCTFail("Fant ikke del-knappen i Safari")
         }
         del.tap()
+        sleep(5)
         sleep(3)
         bilde("pdf-delemeny")
         tre(safari, "pdf-delemeny")

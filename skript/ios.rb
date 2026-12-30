@@ -61,7 +61,7 @@ if ENV['UTEN_KNAPP'] != 'ja' && prosjekt.targets.none? { |t| t.name == NAVN }
   del.frameworks_build_phase.files.to_a.each(&:remove_from_project) # Swift kobler inn det den trenger selv
   g = prosjekt.main_group.new_group(NAVN, NAVN)
   del.add_file_references([g.new_file('HentHandler.swift')])
-  del.add_resources([g.new_file('Action.js')])
+  del.add_resources([g.new_file('Action.js'), g.new_file('Media.xcassets')])
   g.new_file('Info.plist')
   del.build_configurations.each do |c|
     c.build_settings.merge!(
@@ -76,6 +76,7 @@ if ENV['UTEN_KNAPP'] != 'ja' && prosjekt.targets.none? { |t| t.name == NAVN }
       'TARGETED_DEVICE_FAMILY' => '1',
       'CODE_SIGN_STYLE' => 'Automatic',
       'APPLICATION_EXTENSION_API_ONLY' => 'YES',
+      'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
       'SKIP_INSTALL' => 'YES',
       'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
     )
