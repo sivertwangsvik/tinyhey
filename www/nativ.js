@@ -38,7 +38,7 @@
 
   /* 5. Det andre apper deler med oss */
   const inn = (t, F) => { const f = () => self.tinyTlf.taImot ? self.tinyTlf.taImot(t, F) : setTimeout(f, 200); f() };
-  if (os === 'android') { const hent = async () => { const r = await prov(() => Tlf.hentDelt()); if (!r) return; const F = (r.filer || []).map(f => fil(f.data, f.navn, f.type)); if (F.length || r.tekst) { prov(() => Browser.close()); inn(r.tekst || '', F) } }; prov(() => Tlf.addListener('delt', hent)); addEventListener('load', () => setTimeout(hent, 400)) }
+  if (os === 'android') { const hent = async () => { const r = await prov(() => Tlf.hentDelt()); if (!r) return; const F = (r.filer || []).map(f => fil(f.data, f.navn, f.type)); if (F.length || r.tekst || r.feilet) { prov(() => Browser.close()); inn(r.tekst || '', F) } }; prov(() => Tlf.addListener('delt', hent)); addEventListener('load', () => setTimeout(hent, 400)) }
   else { const apne = async url => { if (!/^file:/.test(url || '')) return; const r = await prov(() => Files.readFile({ path: url })); if (!r) return; const navn = decodeURIComponent(url.split('/').pop()); await prov(() => Browser.close()); inn(/\.txt$/i.test(navn) ? await fil(r.data, navn).text() : '', /\.txt$/i.test(navn) ? [] : [fil(r.data, navn)]); prov(() => Files.deleteFile({ path: url })) }; prov(() => App.addListener('appUrlOpen', e => apne(e.url))) }
 
   /* 6. Tilbakeknappen på Android: ett steg tilbake i appen, og ut når du er på forsiden */

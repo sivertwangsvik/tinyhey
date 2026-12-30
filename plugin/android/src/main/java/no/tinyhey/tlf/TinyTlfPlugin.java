@@ -83,13 +83,17 @@ public class TinyTlfPlugin extends Plugin {
             JSArray filer = new JSArray();
             CharSequence t = Intent.ACTION_PROCESS_TEXT.equals(i.getAction()) ? i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) : i.getCharSequenceExtra(Intent.EXTRA_TEXT);
             ut.put("tekst", t == null ? "" : t.toString());
+            boolean feilet = false;
             for (Uri u : adresser(i)) {
                 JSObject f = lesFil(u);
                 if (f != null) {
                     filer.put(f);
+                } else {
+                    feilet = true;
                 }
             }
             ut.put("filer", filer);
+            ut.put("feilet", feilet);
             call.resolve(ut);
         }).start();
     }
