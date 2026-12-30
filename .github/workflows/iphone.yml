@@ -37,7 +37,7 @@ jobs:
   prov:
     if: github.event_name == 'push' || !inputs.testflight
     runs-on: macos-26-intel # flest ledige maskiner. macos-26 er raskere når den har plass.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       MED_PROVE: ja
     steps:
@@ -50,6 +50,11 @@ jobs:
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           [ -z "$X" ] || sudo xcode-select -s "$X"
           xcodebuild -version
+      - name: Slå på en virtuell iPhone (blir klar mens appen bygges)
+        run: |
+          ENHET=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r,L in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in L if d['name'].startswith('iPhone')][-1])")
+          echo "ENHET=$ENHET" >> "$GITHUB_ENV"
+          nohup xcrun simctl boot "$ENHET" > /dev/null 2>&1 &
       - name: Verktøy
         run: gem list -i '^xcodeproj$' || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
       - run: npm install
@@ -60,19 +65,20 @@ jobs:
           xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ut/dd CODE_SIGNING_ALLOWED=NO | tee ut-bygg.log | grep -E "error:|warning: .*Tiny|BUILD" || { grep -E "error:|failed" ut-bygg.log | head -40; exit 1; }
       - name: Start appen og ta bilde
+        timeout-minutes: 25
         run: |
           mkdir -p ut
-          ENHET=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r,L in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in L if d['name'].startswith('iPhone')][-1])")
-          xcrun simctl boot "$ENHET" || true
-          xcrun simctl bootstatus "$ENHET" -b
-          xcrun simctl install "$ENHET" ut/dd/Build/Products/Debug-iphonesimulator/App.app
-          echo "ENHET=$ENHET" >> "$GITHUB_ENV"
+          grense() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          klar() { grense 700 xcrun simctl bootstatus "$ENHET" -b; }
+          klar || { echo "Telefonen hang, prøver på nytt"; xcrun simctl shutdown "$ENHET" || true; xcrun simctl erase "$ENHET"; klar; }
+          grense 180 xcrun simctl install "$ENHET" ut/dd/Build/Products/Debug-iphonesimulator/App.app
           for SPRAK in nb en; do
-            xcrun simctl launch --terminate-running-process "$ENHET" no.tinyhey.app -AppleLanguages "($SPRAK)" -AppleLocale "$([ $SPRAK = nb ] && echo nb_NO || echo en_US)"
+            grense 120 xcrun simctl launch --terminate-running-process "$ENHET" no.tinyhey.app -AppleLanguages "($SPRAK)" -AppleLocale "$([ $SPRAK = nb ] && echo nb_NO || echo en_US)"
             sleep 20
-            xcrun simctl io "$ENHET" screenshot "ut/iphone-$SPRAK.png"
+            grense 60 xcrun simctl io "$ENHET" screenshot "ut/iphone-$SPRAK.png"
           done
       - name: Trykk gjennom appen
+        timeout-minutes: 35
         run: skript/prove-iphone.sh "$ENHET"
       - name: Sjekk at butikkutgaven lar seg pakke (uten signering)
         if: always()
