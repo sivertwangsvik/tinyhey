@@ -104,6 +104,7 @@ jobs:
           gh release download test -p TinyHey-test.apk
           adb install -r TinyHey-test.apk
       - name: Prøv appen
+        timeout-minutes: 14
         run: node skript/prove-android.mjs skript/prove-faktura.pdf
       - name: Legg bildene på siden Releases
         if: always()

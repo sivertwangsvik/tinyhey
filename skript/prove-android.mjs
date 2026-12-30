@@ -2,11 +2,12 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 const PKG = 'no.tinyhey.app.test', AKT = PKG + '/no.tinyhey.app.MainActivity', vent = ms => new Promise(j => setTimeout(j, ms));
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 }), sh = c => { try { return adb('shell', c).toString().replace(/\r/g, '') } catch (e) { return 'FEIL ' + (e.stderr || e.message) } };
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6, timeout: 40000 }), sh = c => { try { return adb('shell', c).toString().replace(/\r/g, '') } catch (e) { return 'FEIL ' + (e.stderr || e.message) } };
 mkdirSync('ut', { recursive: true }); let feil = 0, nr = 0;
 const si = s => { console.log(s); appendFileSync('ut/rapport.txt', s + '\n') };
 const ok = (navn, v, mer = '') => { if (!v) feil++; si((v ? 'OK    ' : 'FEIL  ') + navn + (v ? '' : '  ' + String(mer).slice(0, 600))) };
-const bilde = n => writeFileSync(`ut/${++nr}-${n}.png`, adb('exec-out', 'screencap', '-p'));
+const bilde = n => { try { writeFileSync(`ut/${++nr}-${n}.png`, adb('exec-out', 'screencap', '-p')) } catch (e) { si('Bilde ' + n + ' gikk ikke: ' + e.message) } };
+setTimeout(() => { si('FOR LANG TID, stopper'); process.exit(2) }, 12 * 60e3).unref();
 
 let ws, id = 0; const svar = new Map(), unntak = [];
 async function kobl() {
@@ -16,9 +17,9 @@ async function kobl() {
     ws = new WebSocket(s.webSocketDebuggerUrl); await new Promise((j, n) => { ws.onopen = j; ws.onerror = n });
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) svar.get(d.id)?.(d); else if (d.method === 'Runtime.exceptionThrown') unntak.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text) };
     await kall('Runtime.enable'); return } catch { await vent(1000) } } throw new Error('Fikk ikke kontakt med appen') }
-const kall = (method, params = {}) => new Promise(j => { const n = ++id; svar.set(n, j); ws.send(JSON.stringify({ id: n, method, params })) });
-const js = async k => { const r = await kall('Runtime.evaluate', { expression: k, awaitPromise: true, returnByValue: true, userGesture: true }); return r.result?.exceptionDetails ? 'UNNTAK ' + (r.result.exceptionDetails.exception?.description || '') : r.result?.result?.value };
-const kort = () => js("document.getElementById('card').innerText"), til = async (k, ms = 15000) => { for (const b = Date.now(); Date.now() - b < ms;) { if (await js(k)) return true; await vent(300) } return false };
+const kall = (method, params = {}) => new Promise(j => { const n = ++id, u = setTimeout(() => j({ sen: 1 }), 15000); svar.set(n, d => { clearTimeout(u); j(d) }); ws.send(JSON.stringify({ id: n, method, params })) });
+const js = async k => { const r = await kall('Runtime.evaluate', { expression: k, awaitPromise: true, returnByValue: true, userGesture: true }); return r.sen ? 'FOR SENT' : r.result?.exceptionDetails ? 'UNNTAK ' + (r.result.exceptionDetails.exception?.description || '') : r.result?.result?.value };
+const kort = () => js("document.getElementById('card').innerText"), til = async (k, ms = 15000) => { for (const b = Date.now(); Date.now() - b < ms;) { if (await js(k) === true) return true; await vent(300) } return false };
 
 sh('cmd locale set-app-locales ' + PKG + ' --locales nb-NO'); sh('am start -W -n ' + AKT); await vent(4000); await kobl(); await til("!!document.getElementById('card')?.innerText.trim()", 30000);
 si('Nettdel: ' + await js('navigator.userAgent')); si('Språk: ' + await js('navigator.language') + ', sone: ' + await js('Intl.DateTimeFormat().resolvedOptions().timeZone'));

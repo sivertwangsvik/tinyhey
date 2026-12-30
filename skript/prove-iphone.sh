@@ -2,7 +2,7 @@
 # Kjører prøven på en virtuell iPhone. En oppdiktet side på byggemaskinen spiller registeret, så ingen ekte tjeneste blir spurt.
 set -eo pipefail
 ENHET="$1"; ROT="$PWD"; T="$RUNNER_TEMP/side"; mkdir -p "$T" "$ROT/ut"; cd "$T"
-O=/opt/homebrew/opt/openssl@3/bin/openssl; [ -x "$O" ] || O=openssl
+O=openssl; for P in /opt/homebrew /usr/local; do [ -x "$P/opt/openssl@3/bin/openssl" ] && O="$P/opt/openssl@3/bin/openssl"; done
 "$O" req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 30 -subj "/CN=Tiny Hey prove" 2>/dev/null
 "$O" req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=inkassoregisteret.no" 2>/dev/null
 printf 'subjectAltName=DNS:inkassoregisteret.no,DNS:www.inkassoregisteret.no\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > e.txt
